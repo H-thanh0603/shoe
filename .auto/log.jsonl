@@ -1,1 +1,2 @@
 {"type":"config","name":"Unit test runtime (server node:test)","metricName":"test_secs","metricUnit":"s","bestDirection":"lower"}
+{"run":1,"commit":"6b0a26a","metric":16.089,"metrics":{"fail":0,"pass":112},"status":"keep","description":"baseline: npm test 16.1s wall, 112 pass","timestamp":1790574984985,"segment":0,"confidence":null,"asi":{"hypothesis":"baseline before optimizations"}}
