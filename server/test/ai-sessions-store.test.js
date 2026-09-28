@@ -92,7 +92,7 @@ test('redis mode: reset xóa cả store chung (replica khác không kéo lại �
   A.append('del-1', { role: 'user', content: 'x' })
   await A.flushAsync('del-1')
   A.reset('del-1')
-  await new Promise((r) => setTimeout(r, 10)) // cacheDel async fire
+  await new Promise((r) => setImmediate(r)) // nhường event loop cho cacheDel async fire (microtask đã xong)
   const B = freshSessions()
   await B.hydrateAsync('del-1')
   assert.equal(B.get('del-1'), null, 'đã reset → không sống lại')
