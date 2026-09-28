@@ -12,9 +12,11 @@ const { AIError } = require('./types.js')
 const registry = require('./registry.js')
 const log = require('./log.js')
 
-const MAX_RETRIES = Math.max(0, Number(process.env.AI_MAX_RETRIES ?? 2))
-const RETRY_BASE_MS = Number(process.env.AI_RETRY_BASE_MS) || 800
-const TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS) || 120_000
+// đọc env lúc gọi (không freeze lúc require) — test đặt AI_MAX_RETRIES/
+// AI_RETRY_BASE_MS sau require vẫn có hiệu lực, prod đổi config không restart
+const maxRetries = () => Math.max(0, Number(process.env.AI_MAX_RETRIES ?? 2))
+const retryBaseMs = () => Number(process.env.AI_RETRY_BASE_MS) || 800
+const timeoutMs = () => Number(process.env.AI_TIMEOUT_MS) || 120_000
 
 /**
  * Chuẩn hoá request: strip cache_control markers (Anthropic-only), force
@@ -44,7 +46,7 @@ function backoffMs(attempt, err) {
   const ra = err?.retryAfterMs
   if (typeof ra === 'number') return Math.min(ra, 30_000)
   const jitter = Math.random() * 0.3 + 0.85
-  return Math.min(RETRY_BASE_MS * 2 ** attempt * jitter, 20_000)
+  return Math.min(retryBaseMs() * 2 ** attempt * jitter, 20_000)
 }
 
 function sleep(ms, signal) {
@@ -66,12 +68,12 @@ async function aiChat(req, opts = {}) {
   for (let pi = 0; pi < chain.length; pi++) {
     const adapter = chain[pi]
     const started = Date.now()
-    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    for (let attempt = 0; attempt <= maxRetries(); attempt++) {
       let err
       try {
         const adapted = adaptRequest(req, adapter)
         const ctrl = new AbortController()
-        const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS)
+        const timer = setTimeout(() => ctrl.abort(), timeoutMs())
         let result
         try {
           result = await adapter.generate(adapted, { signal: ctrl.signal })
@@ -90,9 +92,9 @@ async function aiChat(req, opts = {}) {
         attempts.push({ provider: adapter.id, code: err.code, attempt })
       }
       // quyết định retry/fallback
-      const canRetry = err.retryable && attempt < MAX_RETRIES
+      const canRetry = err.retryable && attempt < maxRetries()
       if (canRetry) {
-        logRetry({ provider: adapter.id, attempt: attempt + 1, max: MAX_RETRIES, code: err.code, requestId: req.requestId })
+        logRetry({ provider: adapter.id, attempt: attempt + 1, max: maxRetries(), code: err.code, requestId: req.requestId })
         _counters.retries++
         await sleep(backoffMs(attempt, err))
         continue
@@ -157,7 +159,7 @@ async function* aiStream(req) {
       throw e
     }
     const started = Date.now()
-    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    for (let attempt = 0; attempt <= maxRetries(); attempt++) {
       let stream = null
       let err = null
       let yielded = false
@@ -213,9 +215,9 @@ async function* aiStream(req) {
           throw err
         }
       }
-      const canRetry = err.retryable && attempt < MAX_RETRIES
+      const canRetry = err.retryable && attempt < maxRetries()
       if (canRetry) {
-        logRetry({ provider: adapter.id, attempt: attempt + 1, max: MAX_RETRIES, code: err.code, requestId: req.requestId })
+        logRetry({ provider: adapter.id, attempt: attempt + 1, max: maxRetries(), code: err.code, requestId: req.requestId })
         _counters.retries++
         await sleep(backoffMs(attempt, err))
         continue
