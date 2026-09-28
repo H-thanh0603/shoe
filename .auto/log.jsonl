@@ -1,0 +1,1 @@
+{"type":"config","name":"Unit test runtime (server node:test)","metricName":"test_secs","metricUnit":"s","bestDirection":"lower"}

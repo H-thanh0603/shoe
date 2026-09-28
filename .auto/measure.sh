@@ -8,7 +8,7 @@ npm test >"$OUT" 2>&1
 CODE=$?
 set -e
 END=$(date +%s.%N)
-WALL=$(awk "BEGIN {print $END - $START}")
+WALL=$(LC_NUMERIC=C awk "BEGIN {printf \"%.3f\", $END - $START}")
 PASS=$(grep -oE "ℹ pass [0-9]+" "$OUT" | tail -1 | grep -oE "[0-9]+" || echo 0)
 FAIL=$(grep -oE "ℹ fail [0-9]+" "$OUT" | tail -1 | grep -oE "[0-9]+" || echo 0)
 tail -6 "$OUT"
