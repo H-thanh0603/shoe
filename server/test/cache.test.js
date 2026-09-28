@@ -25,9 +25,9 @@ test('getOrSet: loader chỉ chạy khi miss', async () => {
 })
 
 test('TTL: key hết hạn sau ttl', async () => {
-  await cache.set('ut:ttl', 'x', 1)
+  await cache.set('ut:ttl', 'x', 0.05)
   assert.equal(await cache.get('ut:ttl'), 'x')
-  await sleep(1100)
+  await sleep(150)
   assert.equal(await cache.get('ut:ttl'), undefined)
 })
 
