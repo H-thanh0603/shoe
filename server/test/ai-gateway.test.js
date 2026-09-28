@@ -20,13 +20,14 @@ test.before(async () => {
     env: { ...process.env, PORT: String(PORT), AI_PROVIDER: 'mock', INTERNAL_LLM_SECRET: 'gw-test-secret', NODE_ENV: 'test' },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
-  serverProc.stdout.on('data', (d) => { if (String(d).includes('listening')) readyResolve() })
-  // fallback ready khi log format khác
-  for (let i = 0; i < 50 && !serverProc.exitCode === null; i++) {
+  serverProc.stdout.on('data', (d) => { if (String(d).includes('http://localhost')) readyResolve() })
+  // poll /healthz cho tới khi server lên (điều kiện vòng lặp cũ luôn false →
+  // cháy hết timeout 10s mỗi lần chạy)
+  for (let i = 0; i < 100 && serverProc.exitCode === null; i++) {
     try { const r = await fetch(`${BASE}/healthz`); if (r.ok) { readyResolve(); break } } catch { /* chưa lên */ }
-    await new Promise((r) => setTimeout(r, 200))
+    await new Promise((r) => setTimeout(r, 50))
   }
-  await Promise.race([ready, new Promise((r) => setTimeout(r, 10_000))])
+  await Promise.race([ready, new Promise((r) => setTimeout(r, 5000))])
 })
 
 // ————————————————————————————————————————————————
