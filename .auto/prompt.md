@@ -31,19 +31,20 @@ ai-planning, ai-sessions-store), cache at ~1.2s, rest <0.3s.
 - No overfitting: fixes must be principled (fix waiting logic, not magic sleeps).
 
 ## What's Been Tried
-- (baseline) `npm test` = 16.2s wall, 112 pass / 0 fail.
+- (baseline) `npm test` = 16.1s wall, 112 pass / 0 fail.
 - Per-file profile: ai-agent-runtime 16.1s (tests sum ~ms!); ai-gateway,
   ai-security-hardening, ai-planning, ai-sessions-store ~10.3s each (tests sum
   ~ms); cache 1.2s (one real sleep(1100)); rest <0.3s.
-- Root causes (hypotheses, verify in loop):
-  1. ~10s/file event-loop drain: pg pool idleTimeout (10s default) keeps handles
-     open; node:test waits before exit. `--test-force-exit` drops ai-planning
-     10.3s → 0.31s (verified manually).
-  2. ai-gateway `before()`: ready promise waits for stdout containing
-     'listening' but server.js logs `server: http://...` (no such word), and
-     the /healthz poll loop condition `!serverProc.exitCode === null` is always
-     false → always burns the full 10s Promise.race timeout.
-  3. ai-agent-runtime extra ~6s: tests set `AI_RETRY_BASE_MS=1` but client.js
-     freezes `MAX_RETRIES/RETRY_BASE_MS` at require-time (800ms base) → real
-     backoff sleeps on retry/fallback paths.
-  4. cache TTL test: real sleep(1100) for a 1s TTL.
+- KEPT #2 `--test-force-exit` in test script: 16.1 → 10.4s (pg idle-pool drain).
+- KEPT #3 gateway `before()`: match real log string + fix dead poll loop:
+  10.4 → 6.4s.
+- KEPT #4 client.js lazy env reads (retries/backoff/timeout per call):
+  6.4 → 1.5s. Prod defaults identical when env unset.
+- KEPT #5 cache TTL window 1s → 50ms (same assertions): 1.5 → 0.87s.
+- KEPT #6 sessions-store 10ms sleep → setImmediate: → 0.77s.
+- DISCARDED #7 JOBS_ENABLED=false in gateway spawn (boot cost is require+listen).
+- DISCARDED #8 lazy ioredis require (express require dominates boot).
+- DISCARDED #9 in-process gateway boot (0.57s vs 0.50s spawn — spawn
+  parallelizes child boot with parent startup).
+- Floor ≈ 0.77s: gateway child-process boot (~280ms) + per-file node startup.
+  Suite verified stable ~0.77–0.87s across repeats, 112 pass / 0 fail.

@@ -17,7 +17,8 @@ export async function renderReceipt(cart) {
   const rowH = 46
   const headerH = 150
   const footerH = 190
-  const height = headerH + cart.items.length * rowH + footerH + 90
+  const comboH = cart.comboDiscountVnd > 0 ? 42 : 0
+  const height = headerH + cart.items.length * rowH + comboH + footerH + 90
   canvas.width = W * scale
   canvas.height = height * scale
   ctx.scale(scale, scale)
@@ -74,6 +75,18 @@ export async function renderReceipt(cart) {
     ctx.fillText(`/${it.slug || ''}`, pad, y)
     ctx.font = '600 16px system-ui, sans-serif'
     y += rowH - 22
+  }
+
+  // combo giày + phụ kiện
+  if (cart.comboDiscountVnd > 0) {
+    dash(y + 2)
+    y += 20
+    ctx.fillStyle = ACCENT
+    ctx.font = '700 14px system-ui, sans-serif'
+    ctx.fillText('COMBO GIÀY + PHỤ KIỆN (−10%)', pad, y)
+    ctx.textAlign = 'right'
+    ctx.fillText('−' + fmt(cart.comboDiscountVnd), W - pad, y)
+    ctx.textAlign = 'left'
   }
 
   // total

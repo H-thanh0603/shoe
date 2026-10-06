@@ -22,4 +22,19 @@ function shippingFee(subtotal, freeShipping) {
   return freeShipping || subtotal >= FREE_SHIPPING_MIN ? 0 : SHIPPING_FEE
 }
 
-module.exports = { FREE_SHIPPING_MIN, SHIPPING_FEE, couponDiscount, shippingFee }
+// Combo giày + phụ kiện: giỏ có ít nhất 1 giày (kind != 'accessory') thì toàn bộ
+// phụ kiện −10% (làm tròn xuống từng đơn, giống coupon PERCENTAGE).
+// kind null (dữ liệu cũ trước migration 027) coi như giày → không mất giảm giá.
+// items: [{price_vnd, kind, qty}]. Trả {discount, accessorySubtotal}.
+const COMBO_RATE = 10
+function comboDiscount(items) {
+  const hasShoe = items.some((i) => i.kind !== 'accessory' && i.qty > 0)
+  if (!hasShoe) return { discount: 0, accessorySubtotal: 0 }
+  const accessorySubtotal = items
+    .filter((i) => i.kind === 'accessory')
+    .reduce((s, i) => s + i.price_vnd * i.qty, 0)
+  if (!accessorySubtotal) return { discount: 0, accessorySubtotal: 0 }
+  return { discount: Math.floor((accessorySubtotal * COMBO_RATE) / 100), accessorySubtotal }
+}
+
+module.exports = { FREE_SHIPPING_MIN, SHIPPING_FEE, COMBO_RATE, couponDiscount, shippingFee, comboDiscount }

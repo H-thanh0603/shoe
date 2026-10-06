@@ -176,6 +176,7 @@ const productBody = z.object({
   tag: z.enum(['NEW', 'LIMITED', 'SALE']).nullable().optional(),
   collectionId: z.number().int().positive().nullable().optional(),
   purpose: z.enum(['running', 'street', 'court', 'daily', 'trail']).nullable().optional(),
+  kind: z.enum(['shoe', 'accessory']).nullable().optional(),
 })
 
 router.get('/products', requirePerm('products:read'), async (_req, res) => {
@@ -197,9 +198,9 @@ router.post('/products', requirePerm('products:write'), validate(productBody.ext
   try {
     await client.query('BEGIN')
     const { rows: [p] } = await client.query(
-      `INSERT INTO products (name, slug, brand, description, price_vnd, colors, tag, collection_id, purpose)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [b.name, b.slug, b.brand, b.description || '', b.priceVnd, JSON.stringify(b.colors), b.tag ?? null, b.collectionId ?? null, b.purpose ?? null])
+      `INSERT INTO products (name, slug, brand, description, price_vnd, colors, tag, collection_id, purpose, kind)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+      [b.name, b.slug, b.brand, b.description || '', b.priceVnd, JSON.stringify(b.colors), b.tag ?? null, b.collectionId ?? null, b.purpose ?? null, b.kind ?? 'shoe'])
     const { rows: variants } = await client.query(
       `INSERT INTO product_variants (product_id, size, stock)
        SELECT $1, s, st FROM unnest($2::int[], $3::int[]) AS t(s, st) RETURNING id, size, stock`,
@@ -228,9 +229,9 @@ router.patch('/products/:id', requirePerm('products:write'), validate(productBod
   const { rows: [p] } = await pool.query(
     `UPDATE products SET name = COALESCE($2, name), slug = COALESCE($3, slug), brand = COALESCE($4, brand),
        description = COALESCE($5, description), price_vnd = COALESCE($6, price_vnd), tag = $7,
-       collection_id = $8, purpose = $9
+       collection_id = $8, purpose = $9, kind = COALESCE($10, kind)
      WHERE id = $1 RETURNING *`,
-    [req.params.id, b.name, b.slug, b.brand, b.description, b.priceVnd, b.tag ?? null, b.collectionId ?? null, b.purpose ?? null])
+    [req.params.id, b.name, b.slug, b.brand, b.description, b.priceVnd, b.tag ?? null, b.collectionId ?? null, b.purpose ?? null, b.kind ?? null])
   if (!p) return bad(res, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm', 404)
   // price intelligence: giá đổi → append history (best-effort, không vỡ request admin)
   if (old && b.priceVnd != null && Number(b.priceVnd) !== old.price_vnd) {

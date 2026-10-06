@@ -181,10 +181,43 @@ async function seedReviews() {
   console.log(`reviews ok — ${count} bài`)
 }
 
+// Phụ kiện combo (idempotent theo slug): vớ/lót/dây — kind='accessory', mua kèm giày −10%.
+// Size 40/41/42 đại diện (schema variants bắt buộc size 30-50): khách chọn theo size giày.
+const ACCESSORIES = [
+  ['kinetic-run-socks', 'VỚ CHẠY KINETIC CREW', 'KINETIC', 'Vớ nén cổ lửng cho chạy bộ: sợi coolmax thoáng, đệm gót + mũi chống phồng rộp.', 189000, '["#0a0a0a","#d43a2a"]', null, null, 3],
+  ['kinetic-crew-socks', 'VỚ STREET KINETIC 3-PACK', 'KINETIC', 'Set 3 đôi vớ cổ cao streetwear: cotton chải kỹ, bo cổ chắc, logo thêu.', 249000, '["#e8e6e1","#0a0a0a","#d43a2a"]', null, null, 3],
+  ['kinetic-gel-insole', 'LÓT GIÀY GEL KINETIC', 'KINETIC', 'Lót gel êm gót + vòm: giảm sốc gót, khử mùi than hoạt tính, cắt vừa mọi size.', 159000, '["#1a5fb4","#0a0a0a"]', null, null, 3],
+  ['kinetic-reflective-laces', 'DÂY GIÀY PHẢN QUANG', 'KINETIC', 'Dây dẹt 120cm sợi 3M phản sáng đêm, đầu kim loại chống sờn.', 99000, '["#d43a2a","#e8e6e1"]', null, null, 3],
+]
+
+async function seedAccessories() {
+  let added = 0
+  for (const [slug, name, brand, desc, price, colors, tag, span, col] of ACCESSORIES) {
+    const { rows } = await pool.query(
+      `INSERT INTO products (slug, name, brand, description, price_vnd, colors, tag, span, collection_id, kind)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'accessory')
+       ON CONFLICT (slug) DO UPDATE SET kind = 'accessory' RETURNING id`,
+      [slug, name, brand, desc, price, colors, tag, span, col],
+    )
+    if (!rows[0]) continue // slug tồn tại dạng giày của ai đó — không đụng
+    added++
+    const pid = rows[0].id
+    const { rows: [vc] } = await pool.query('SELECT COUNT(*) n FROM product_variants WHERE product_id = $1', [pid])
+    if (Number(vc.n) === 0) {
+      await pool.query(
+        'INSERT INTO product_variants (product_id, size, stock) VALUES ($1, 40, 30), ($1, 41, 30), ($1, 42, 30)',
+        [pid],
+      )
+    }
+  }
+  console.log(`accessories ok — ${added} mới (tổng ${ACCESSORIES.length} món combo)`)
+}
+
 async function main() {
   const { rows: c0 } = await pool.query('SELECT COUNT(*) n FROM collections')
   if (c0[0].n > 0) {
     console.log('seed đã chạy — bỏ qua catalog')
+    await seedAccessories()
     await seedReviews()
     return
   }
@@ -255,6 +288,7 @@ async function main() {
   )
 
   console.log(`seed ok — ${all.length} products, ${all.length * SIZES.length} variants`)
+  await seedAccessories()
   await seedReviews()
 }
 

@@ -253,6 +253,7 @@ const TOOLS = [
     handler: async ({ items }) => {
       const lines = []
       let total = 0, allOk = true
+      const priced = []
       for (const it of items.slice(0, 20)) {
         const d = await productsSvc.getProductDetail(it.slug).catch(() => null)
         if (!d) { lines.push(`${it.slug}: không còn bán`); allOk = false; continue }
@@ -264,11 +265,17 @@ const TOOLS = [
           continue
         }
         total += d.price_vnd * qty
+        priced.push({ price_vnd: d.price_vnd, kind: d.kind || 'shoe', qty })
         lines.push(`${d.name} size ${it.size} x${qty}: OK`)
       }
+      // combo giày + phụ kiện −10% phụ kiện — cùng services/pricing với checkout
+      const { comboDiscount } = require('../services/pricing.js')
+      const { discount: comboVnd } = comboDiscount(priced)
+      if (comboVnd > 0) lines.push(`Combo giày + phụ kiện: phụ kiện −10% (−${comboVnd.toLocaleString('vi-VN')}₫)`)
+      total -= comboVnd
       const vnd = (n) => Number(n).toLocaleString('vi-VN') + '₫'
       return {
-        allOk, totalVnd: total,
+        allOk, totalVnd: total, comboDiscountVnd: comboVnd,
         lines,
         summary: allOk
           ? `Giỏ OK — ${items.length} món, tổng ${vnd(total)}. Bấm thanh toán được.`

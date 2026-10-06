@@ -29,7 +29,7 @@ export default function ProductGrid({ onToggleCompare, compareIds = [], preset =
   const patchFilters = (patch) => {
     setFilters((f) => ({ ...f, ...patch }))
     if (patch.page !== undefined) setCurrentPage(patch.page)
-    else if (patch.query !== undefined || patch.brand || patch.purpose || patch.price || patch.sortBy !== undefined || patch.onlyNew !== undefined) setCurrentPage(1)
+    else if (patch.query !== undefined || patch.brand || patch.purpose || patch.price || patch.kind || patch.sortBy !== undefined || patch.onlyNew !== undefined) setCurrentPage(1)
   }
 
   const resetFilters = () => {

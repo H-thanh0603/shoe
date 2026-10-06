@@ -138,7 +138,7 @@ async function renderLlmsFullTxt(req) {
   for (const p of items) {
     chunks.push(`## ${p.name} (${p.brand})`)
     chunks.push(`- URL: ${base}/san-pham/${p.slug}`)
-    chunks.push(`- Giá: ${p.price_vnd.toLocaleString('vi-VN')}₫${p.tag ? ` [${p.tag}]` : ''}`)
+    chunks.push(`- Giá: ${p.price_vnd.toLocaleString('vi-VN')}₫${p.tag ? ` [${p.tag}]` : ''}${p.kind === 'accessory' ? ' [PHỤ KIỆN — tự −10% khi mua kèm giày]' : ''}`)
     chunks.push(`- Tồn kho: ${p.stock_total} đôi`)
     chunks.push(`- Mục đích: ${p.purpose} · Điểm: perf ${p.perf}, êm ${p.comfort}, style ${p.style}, bền ${p.durability}`)
     chunks.push(`- Mô tả: ${p.description}`)

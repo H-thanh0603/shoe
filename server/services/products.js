@@ -53,7 +53,7 @@ async function listProducts({ limit = 24, page = 1, q } = {}) {
     [term, plain],
   )
   const total = Number(count)
-  const items = await attachImages(rows.map(({ sim, ...r }) => mapProduct(r)))
+  const items = await attachImages(rows.map(({ sim: _sim, ...r }) => mapProduct(r)))
   return { items, meta: { page, limit, total, totalPages: Math.ceil(total / limit) } }
 }
 
@@ -98,13 +98,17 @@ function checkImages(images) {
 async function listReviews(slug, viewerId) {
   const { rows: [p] } = await pool.query('SELECT id FROM products WHERE slug = $1 AND is_active', [slug])
   if (!p) throw httpError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm')
-  const { rows } = await pool.query(
-    `SELECT r.id, r.rating, r.content, r.verified, r.images, r.helpful_count, r.created_at, u.name AS user_name
-      ${viewerId ? ', EXISTS(SELECT 1 FROM review_votes v WHERE v.review_id = r.id AND v.user_id = $2) AS voted' : ''}
+  // query tĩnh theo nhánh: có viewer → kèm voted, không → gọn
+  const votedSql = `SELECT r.id, r.rating, r.content, r.verified, r.images, r.helpful_count, r.created_at, u.name AS user_name,
+     EXISTS(SELECT 1 FROM review_votes v WHERE v.review_id = r.id AND v.user_id = $2) AS voted
      FROM reviews r JOIN users u ON u.id = r.user_id
-     WHERE r.product_id = $1 ORDER BY r.helpful_count DESC, r.created_at DESC LIMIT 50`,
-    viewerId ? [p.id, viewerId] : [p.id],
-  )
+     WHERE r.product_id = $1 ORDER BY r.helpful_count DESC, r.created_at DESC LIMIT 50`
+  const plainSql = `SELECT r.id, r.rating, r.content, r.verified, r.images, r.helpful_count, r.created_at, u.name AS user_name
+     FROM reviews r JOIN users u ON u.id = r.user_id
+     WHERE r.product_id = $1 ORDER BY r.helpful_count DESC, r.created_at DESC LIMIT 50`
+  const { rows } = viewerId
+    ? await pool.query(votedSql, [p.id, viewerId])
+    : await pool.query(plainSql, [p.id])
   const avg = rows.length ? rows.reduce((s, r) => s + r.rating, 0) / rows.length : 0
   return { items: rows, avgRating: Math.round(avg * 10) / 10, count: rows.length }
 }

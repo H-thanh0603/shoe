@@ -8,6 +8,7 @@ const { z } = require('zod')
 
 const router = express.Router()
 const COOKIE = 'session_token'
+const { comboDiscount } = require('../services/pricing.js')
 
 // middleware: đảm bảo cart tồn tại (tạo lần đầu), gắn req.cartId
 async function ensureCart(req, res, next) {
@@ -42,6 +43,7 @@ async function cartPayload(cartId) {
   const { rows } = await pool.query(
     `SELECT ci.id, ci.variant_id, ci.qty,
             p.id AS product_id, p.name, p.slug, p.tag, p.colors, p.price_vnd,
+            COALESCE(p.kind, 'shoe') AS kind,
             pv.size, pv.stock
      FROM cart_items ci
      JOIN product_variants pv ON pv.id = ci.variant_id
@@ -55,15 +57,25 @@ async function cartPayload(cartId) {
     productId: r.product_id,
     name: r.name,
     slug: r.slug,
+    kind: r.kind,
     size: r.size,
     qty: r.qty,
     stock: r.stock,
-    colors: JSON.parse(r.colors),
+    colors: JSON.parse(r.colors || '[]'),
     priceVnd: r.price_vnd,
     price: r.price_vnd.toLocaleString('vi-VN') + '₫',
     lineTotalVnd: r.price_vnd * r.qty,
   }))
-  return { items, count: items.reduce((s, i) => s + i.qty, 0), totalVnd: items.reduce((s, i) => s + i.lineTotalVnd, 0) }
+  // combo giày + phụ kiện −10% phụ kiện (§combo): trừ ngay ở giỏ để khách thấy
+  const { discount: comboDiscountVnd } = comboDiscount(items)
+  const subtotalVnd = items.reduce((s, i) => s + i.lineTotalVnd, 0)
+  return {
+    items,
+    count: items.reduce((s, i) => s + i.qty, 0),
+    subtotalVnd,
+    comboDiscountVnd,
+    totalVnd: subtotalVnd - comboDiscountVnd,
+  }
 }
 
 router.get('/', async (req, res) => {

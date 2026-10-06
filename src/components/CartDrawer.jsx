@@ -29,6 +29,7 @@ export default function CartDrawer() {
         {checkout && (
           <CheckoutForm
             totalVnd={cart.totalVnd}
+            comboDiscountVnd={cart.comboDiscountVnd}
             onDone={() => { clear(); close() }}
             onBack={() => setCheckout(false)}
           />
@@ -63,6 +64,12 @@ export default function CartDrawer() {
 
         {cart.items.length > 0 && !checkout && (
           <footer className="border-t border-white/10 p-6">
+            {cart.comboDiscountVnd > 0 && (
+              <div className="mb-1 flex items-center justify-between font-mono text-xs">
+                <span className="tracking-widest text-accent">COMBO GIÀY + PHỤ KIỆN (−10%)</span>
+                <span className="font-bold text-accent">−{cart.comboDiscountVnd.toLocaleString('vi-VN')}₫</span>
+              </div>
+            )}
             <div className="mb-4 flex items-center justify-between">
               <span className="text-sm tracking-widest text-paper/70">TỔNG</span>
               <span className="font-display text-xl font-bold text-paper">

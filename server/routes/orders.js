@@ -5,7 +5,7 @@ const crypto = require('node:crypto')
 const pool = require('../db.js')
 const validate = require('../middleware/validate.js')
 const { requireAuth } = require('../middleware/auth.js')
-const { couponDiscount, shippingFee } = require('../services/pricing.js')
+const { couponDiscount, shippingFee, comboDiscount } = require('../services/pricing.js')
 const { enqueue } = require('../services/jobs.js')
 const vnpay = require('../services/vnpay.js')
 const { bust } = require('../middleware/cache.js')
@@ -90,7 +90,7 @@ router.post('/', validate(orderSchema), async (req, res) => {
 
     // items + lock tất cả variant rows của cart (§16 — 2 request cùng mua size cuối: 1 thắng)
     const { rows: items } = await client.query(
-      `SELECT ci.variant_id, ci.qty, pv.stock, pv.size, pv.product_id, p.name, p.is_active, p.price_vnd, p.tag
+      `SELECT ci.variant_id, ci.qty, pv.stock, pv.size, pv.product_id, p.name, p.is_active, p.price_vnd, p.tag, COALESCE(p.kind, 'shoe') AS kind
        FROM cart_items ci
        JOIN product_variants pv ON pv.id = ci.variant_id
        JOIN products p ON p.id = pv.product_id
@@ -133,11 +133,16 @@ router.post('/', validate(orderSchema), async (req, res) => {
     }
 
     const subtotal = items.reduce((s, i) => s + i.price_vnd * i.qty, 0)
+    // Combo giày + phụ kiện: phụ kiện −10% khi giỏ có giày — tính từ DB đã lock,
+    // trừ trước coupon/ship để preview giỏ, coupon validate và total server khớp nhau.
+    const { discount: comboDisc } = comboDiscount(items)
+    const effective = subtotal - comboDisc
 
     // Giá đổi giữa lúc khách xem giỏ và bấm đặt → từ chối để khách xác nhận lại.
-    if (req.body.expectedSubtotal != null && Number(req.body.expectedSubtotal) !== subtotal) {
+    // So với giá khách THẤY (đã trừ combo) — giỏ gửi expectedSubtotal = totalVnd.
+    if (req.body.expectedSubtotal != null && Number(req.body.expectedSubtotal) !== effective) {
       throw Object.assign(
-        new Error(`Giá đã đổi (giỏ bạn thấy ${Number(req.body.expectedSubtotal).toLocaleString('vi-VN')}₫, hiện tại ${subtotal.toLocaleString('vi-VN')}₫) — kiểm tra lại giỏ rồi đặt tiếp`),
+        new Error(`Giá đã đổi (giỏ bạn thấy ${Number(req.body.expectedSubtotal).toLocaleString('vi-VN')}₫, hiện tại ${effective.toLocaleString('vi-VN')}₫) — kiểm tra lại giỏ rồi đặt tiếp`),
         { status: 409, code: 'PRICE_CHANGED' },
       )
     }
@@ -162,23 +167,23 @@ router.post('/', validate(orderSchema), async (req, res) => {
          WHERE c.id = $1 GROUP BY c.id`,
         [lock.id, req.user?.id ?? null],
       )
-      ;({ discount, freeShipping } = couponDiscount(c, subtotal, req.user?.id ?? null))
+      ;({ discount, freeShipping } = couponDiscount(c, effective, req.user?.id ?? null))
       couponId = c.id
     }
 
-    const shippingFeeVnd = shippingFee(subtotal, freeShipping)
-    const total = Math.max(subtotal - discount + shippingFeeVnd, 0)
+    const shippingFeeVnd = shippingFee(effective, freeShipping)
+    const total = Math.max(effective - discount + shippingFeeVnd, 0)
 
     // insert order — PII (tên/SĐT/email/địa chỉ) mã hoá at rest (services/pii.js)
     const ref = refCode()
     const { rows: [order] } = await client.query(
       `INSERT INTO orders (ref_code, user_id, status, total_vnd, customer_name, customer_phone, customer_email,
-        shipping_address, payment_method, payment_status, shipping_fee_vnd, discount_vnd, coupon_id, idempotency_key, source_session)
-       VALUES ($1,$12,'pending',$2,$3,$4,$5,$6,$7,'unpaid',$8,$9,$10,$11,$13) RETURNING id`,
+        shipping_address, payment_method, payment_status, shipping_fee_vnd, discount_vnd, coupon_id, idempotency_key, source_session, combo_discount_vnd)
+       VALUES ($1,$12,'pending',$2,$3,$4,$5,$6,$7,'unpaid',$8,$9,$10,$11,$13,$14) RETURNING id`,
       [ref, total,
         pii.encrypt(req.body.customerName), pii.encrypt(req.body.phone), pii.encrypt(req.body.email), pii.encrypt(req.body.address),
         req.body.paymentMethod, shippingFeeVnd, discount, couponId, idemKey, req.user?.id || null,
-        String(req.body.sourceSession || '').slice(0, 100)],
+        String(req.body.sourceSession || '').slice(0, 100), comboDisc],
     )
 
     for (const it of items) {
@@ -212,7 +217,7 @@ router.post('/', validate(orderSchema), async (req, res) => {
     if (req.body.paymentMethod === 'vnpay') {
       paymentUrl = vnpay.buildPaymentUrl({ orderId: order.id, amountVnd: total, ip: req.ip, returnUrl: vnpay.returnUrlFor(req) })
     }
-    res.status(201).json({ success: true, data: { refCode: ref, totalVnd: total, shippingFeeVnd, discountVnd: discount, subtotalVnd: subtotal, paymentUrl } })
+    res.status(201).json({ success: true, data: { refCode: ref, totalVnd: total, shippingFeeVnd, discountVnd: discount, comboDiscountVnd: comboDisc, subtotalVnd: subtotal, paymentUrl } })
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {})
     // Race: 2 request cùng Idempotency-Key lọt pre-check → UNIQUE 23505 → trả order cũ.
@@ -286,7 +291,7 @@ router.post('/ref/:code/cancel', requireAuth, async (req, res) => {
 
 router.get('/ref/:code', async (req, res) => {
   const { rows: [o] } = await pool.query(
-    'SELECT id, ref_code, status, total_vnd, payment_status, shipping_fee_vnd, discount_vnd, shipping_address, created_at FROM orders WHERE ref_code = $1',
+    'SELECT id, ref_code, status, total_vnd, payment_status, shipping_fee_vnd, discount_vnd, combo_discount_vnd, shipping_address, created_at FROM orders WHERE ref_code = $1',
     [req.params.code],
   )
   if (!o) return res.status(404).json({ success: false, error: { code: 'ORDER_NOT_FOUND', message: 'Không tìm thấy đơn hàng' } })

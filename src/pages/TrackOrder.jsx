@@ -203,6 +203,7 @@ export default function TrackOrder({ initialCode }) {
 
           <dl className="mt-4 flex flex-col gap-1 border-t border-white/10 pt-4 font-mono text-xs text-paper/60">
             <div className="flex justify-between"><dt>TẠM TÍNH</dt><dd className="text-paper">{vnd(order.subtotalVnd)}</dd></div>
+            {order.combo_discount_vnd > 0 && <div className="flex justify-between text-accent"><dt>COMBO GIÀY + PHỤ KIỆN (−10%)</dt><dd>−{vnd(order.combo_discount_vnd)}</dd></div>}
             {order.discount_vnd > 0 && <div className="flex justify-between text-accent"><dt>GIẢM GIÁ</dt><dd>−{vnd(order.discount_vnd)}</dd></div>}
             <div className="flex justify-between"><dt>PHÍ SHIP</dt><dd className="text-paper">{order.shipping_fee_vnd > 0 ? vnd(order.shipping_fee_vnd) : 'MIỄN PHÍ'}</dd></div>
             <div className="flex justify-between pt-1 text-sm font-bold"><dt className="text-paper">TỔNG</dt><dd className="text-accent">{vnd(order.total_vnd)}</dd></div>

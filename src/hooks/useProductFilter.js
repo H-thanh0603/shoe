@@ -7,6 +7,7 @@ export const DEFAULT_FILTERS = {
   brand: 'TẤT CẢ',
   purpose: 'all',
   price: 'all',
+  kind: 'all',
   onlyNew: false,
   sortBy: 'match',
 }
@@ -17,6 +18,7 @@ export function hasActiveFilters(f) {
     f.brand !== 'TẤT CẢ' ||
     f.purpose !== 'all' ||
     f.price !== 'all' ||
+    f.kind !== 'all' ||
     f.onlyNew
   )
 }
@@ -42,6 +44,10 @@ export function useProductFilter(products, profile, f) {
 
     if (f.purpose !== 'all') {
       list = list.filter((p) => p.purpose === f.purpose)
+    }
+
+    if (f.kind !== 'all') {
+      list = list.filter((p) => (p.kind || 'shoe') === f.kind)
     }
 
     if (f.price !== 'all') {

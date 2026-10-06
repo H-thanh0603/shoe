@@ -111,6 +111,19 @@ export function FilterBar({ filters, onChange, hasActiveFilters, onReset }) {
         </div>
 
         <div className="flex items-center gap-1.5">
+          <span className="font-mono text-[10px] tracking-widest text-paper/40">LOẠI:</span>
+          <select
+            value={filters.kind}
+            onChange={(e) => set({ kind: e.target.value, page: 1 })}
+            className={selectCls}
+          >
+            <option value="all" className="bg-charcoal text-paper">GIÀY + PHỤ KIỆN</option>
+            <option value="shoe" className="bg-charcoal text-paper">GIÀY</option>
+            <option value="accessory" className="bg-charcoal text-paper">PHỤ KIỆN (−10% KÈM GIÀY)</option>
+          </select>
+        </div>
+
+        <div className="flex items-center gap-1.5">
           <span className="font-mono text-[10px] tracking-widest text-paper/40">GIÁ:</span>
           <select
             value={filters.price}

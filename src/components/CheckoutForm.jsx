@@ -7,7 +7,7 @@ const labelCls = 'mb-1 block text-[10px] font-semibold tracking-widest text-pape
 
 const vnd = (n) => Number(n || 0).toLocaleString('vi-VN') + '₫'
 
-export default function CheckoutForm({ totalVnd, onDone, onBack }) {
+export default function CheckoutForm({ totalVnd, comboDiscountVnd = 0, onDone, onBack }) {
   const [form, setForm] = useState({ customerName: '', phone: '', email: '', address: '', couponCode: '' })
   const [payMethod, setPayMethod] = useState('cod')
   const [busy, setBusy] = useState(false)
@@ -158,8 +158,14 @@ export default function CheckoutForm({ totalVnd, onDone, onBack }) {
       {err && <p className="text-xs text-accent" role="alert">{err}</p>}
 
       <div className="mt-auto flex flex-col gap-2">
+        {comboDiscountVnd > 0 && (
+          <div className="mb-1 flex items-center justify-between font-mono text-xs">
+            <span className="tracking-widest text-accent">COMBO GIÀY + PHỤ KIỆN (−10%)</span>
+            <span className="font-bold text-accent">−{comboDiscountVnd.toLocaleString('vi-VN')}₫</span>
+          </div>
+        )}
         <div className="mb-1 flex items-center justify-between">
-          <span className="text-sm tracking-widest text-paper/70">TỔNG (chưa trừ giảm giá)</span>
+          <span className="text-sm tracking-widest text-paper/70">TỔNG (chưa trừ mã giảm giá)</span>
           <span className="font-display text-xl font-bold text-paper">{totalVnd.toLocaleString('vi-VN')}₫</span>
         </div>
         <button type="submit" disabled={busy} className="w-full bg-accent py-4 font-display text-sm font-bold tracking-widest text-ink transition-opacity hover:opacity-90 disabled:opacity-50">

@@ -9,7 +9,7 @@ import { matchScore } from '../lib/match.js'
 import { track } from '../lib/track.js'
 import { haptic } from '../lib/haptic.js'
 import { apiGet } from '../lib/api.js'
-import { RelatedProducts, RecentlyViewed } from './RelatedProducts.jsx'
+import { ComboUpsell, RelatedProducts, RecentlyViewed } from './RelatedProducts.jsx'
 import Reviews from './Reviews.jsx'
 // three.js tách chunk riêng — chỉ tải khi bấm AR
 const TryOnAR = lazy(() => import('./TryOnAR.jsx'))
@@ -405,6 +405,7 @@ export default function ProductDetail({ slug, back }) {
 
       <Reviews slug={slug} />
 
+      <ComboUpsell current={p} wishlist={wishlist} onWishlist={toggleWishlist} />
       <RelatedProducts current={p} wishlist={wishlist} onWishlist={toggleWishlist} />
       <RecentlyViewed items={recent} wishlist={wishlist} onWishlist={toggleWishlist} />
 

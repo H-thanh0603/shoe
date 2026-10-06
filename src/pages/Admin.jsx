@@ -461,7 +461,7 @@ function Products() {
   }
 
   const [editing, setEditing] = useState(null) // null | {…fields} | {id,…fields}
-  const blankForm = { name: '', slug: '', brand: 'KINETIC', description: '', priceVnd: '', colors: '#d43a2a,#0a0a0a', tag: '', purpose: 'daily', sizes: '39,40,41,42,43,44', stockEach: '10' }
+  const blankForm = { name: '', slug: '', brand: 'KINETIC', description: '', priceVnd: '', colors: '#d43a2a,#0a0a0a', tag: '', purpose: 'daily', kind: 'shoe', sizes: '39,40,41,42,43,44', stockEach: '10' }
 
   const saveProduct = async (e) => {
     e.preventDefault()
@@ -474,6 +474,7 @@ function Products() {
       colors: editing.colors.split(',').map((c) => c.trim()).filter(Boolean),
       tag: editing.tag || null,
       purpose: editing.purpose || null,
+      kind: editing.kind || null,
     }
     try {
       if (editing.id) {
@@ -515,6 +516,11 @@ function Products() {
               <option value="">—</option><option value="running">CHẠY BỘ</option><option value="street">STREET</option><option value="court">BÓNG RỔ</option><option value="daily">HẰNG NGÀY</option><option value="trail">TRAIL</option>
             </select>
           </label>
+          <label className={labelCls}>LOẠI
+            <select value={editing.kind} onChange={fset('kind')} className={inputCls}>
+              <option value="shoe">GIÀY</option><option value="accessory">PHỤ KIỆN (−10% KÈM GIÀY)</option>
+            </select>
+          </label>
           {!editing.id && (
             <>
               <label className={labelCls}>SIZES* (phẩy)<input value={editing.sizes} onChange={fset('sizes')} required placeholder="39,40,41,42,43,44" className={`${inputCls} w-48`} /></label>
@@ -532,13 +538,14 @@ function Products() {
 
       <div className="overflow-x-auto border border-white/10">
         <table className="w-full border-collapse bg-charcoal">
-          <thead><tr className="border-b border-white/10"><th className={th}>SẢN PHẨM</th><th className={th}>GIÁ</th><th className={th}>TỒN</th><th className={th}>HIỂN THỊ</th><th className={th}>THAO TÁC</th></tr></thead>
+          <thead><tr className="border-b border-white/10"><th className={th}>SẢN PHẨM</th><th className={th}>GIÁ</th><th className={th}>TỒN</th><th className={th}>LOẠI</th><th className={th}>HIỂN THỊ</th><th className={th}>THAO TÁC</th></tr></thead>
           <tbody>
             {rows.map((p) => (
               <tr key={p.id} className={`border-b border-white/5 ${p.is_active ? '' : 'opacity-50'}`}>
                 <td className={td}><span className="font-bold text-paper">{p.name}</span> <span className="font-mono text-[11px] text-paper/40">{p.brand} · {p.slug}</span></td>
                 <td className={td}>{vnd(p.price_vnd)}</td>
                 <td className={td}>{Number(p.total_stock)}</td>
+                <td className={td}>{p.kind === 'accessory' ? <span className="font-mono text-[11px] font-bold text-accent">PHỤ KIỆN −10% KÈM GIÀY</span> : <span className="font-mono text-[11px] text-paper/40">GIÀY</span>}</td>
                 <td className={td}>{p.is_active ? 'BẬT' : 'ẨN'}</td>
                 <td className={td}>
                   <span className="flex flex-wrap gap-1.5">
@@ -548,8 +555,8 @@ function Products() {
                       onClick={() => setEditing({
                         id: p.id, name: p.name, slug: p.slug, brand: p.brand,
                         description: p.description || '', priceVnd: String(p.price_vnd),
-                        colors: (Array.isArray(p.colors) ? p.colors : JSON.parse(p.colors || '[]')).join(','),
-                        tag: p.tag || '', purpose: p.purpose || '',
+                        colors: (Array.isArray(p.colors) ? p.colors : (() => { try { return JSON.parse(p.colors || '[]') } catch { return [] } })()).join(','),
+                        tag: p.tag || '', purpose: p.purpose || '', kind: p.kind || 'shoe',
                       })}
                       className={btn}
                     >
@@ -793,7 +800,6 @@ function Roles() {
   }, [q])
   useEffect(loadUsers, [loadUsers])
 
-  const permDesc = Object.fromEntries(allPerms.map((p) => [p.key, p.description || p.key]))
   const selRole = roles.find((r) => r.id === sel)
   useEffect(() => {
     setChecked(new Set(selRole?.permissions || []))
